@@ -947,7 +947,7 @@ h2.mit-umlaut{padding-top:.36em}
       <label>Bemerkung<textarea id="fNotiz" rows="2" placeholder="z. B. ohne Zwiebeln"></textarea></label>
       <button class="btn btn-call senden" id="fSenden" type="submit" disabled>Bestellung senden</button>
     </form>
-    <p class="korb-entwurf">Entwurf: In der fertigen Website geht die Bestellung direkt an das Restaurant (E-Mail/SMS/Bestellsystem). Hier wird nichts gesendet.</p>
+    <p class="korb-entwurf">Entwurf: Auf der fertigen Website geht die Bestellung direkt an das Restaurant (E-Mail/SMS/Bestellsystem). Hier wird nichts gesendet.</p>
   </div>
   <div class="korb-danke" id="korbDanke" hidden>
     <div class="packen" aria-hidden="true">
@@ -1185,7 +1185,14 @@ function status(){
   else{var m=(j.t+1)%7;txt="Geschlossen · öffnet "+(m===(j.t+1)%7?"morgen":TAGE[m])+" um "+ZEIT[m][0][0]+" Uhr";}
   el.className="status "+cls;el.querySelector("span").textContent=txt;
 }
-try{status();setInterval(status,60000);}catch(e){}
+/* 22.12 Seite ueber Mitternacht offen: «heute» und die Tagesliste ruecken mit */
+function tagNeu(){
+  var n=jetztZH();if(n.t===j.t)return;
+  var war=j.t,wahl=[].findIndex.call(ul.children,function(li){return li.classList.contains("gewaehlt");});j=n;
+  [].forEach.call(ul.children,function(li,i){li.classList.toggle("heute",i===j.t);li.querySelector(".zz").innerHTML=sonderTag(i)?"<span>Zeiten auf Anfrage</span>":ZEIT[i].map(function(z){return "<span>"+z[0]+" – "+z[1]+"</span>";}).join("");});
+  waehle(wahl===war?j.t:wahl);
+}
+try{status();setInterval(function(){tagNeu();status();},60000);}catch(e){}
 
 /* ---- Einblenden: einmal, unabhängig vom Tempo ---- */
 var rv=[].slice.call(document.querySelectorAll(".rv"));
@@ -1447,12 +1454,12 @@ function korbZeigen(fokus){
     var t=document.createElement("div");t.innerHTML='<span class="k-name"></span>'+(it.sub?'<span class="k-sub"></span>':'');
     t.querySelector(".k-name").textContent=it.name;if(it.sub)t.querySelector(".k-sub").textContent=it.sub;
     var weg=document.createElement("button");weg.type="button";weg.className="k-weg";weg.textContent="Entfernen";weg.dataset.f="w"+i;
-    weg.addEventListener("click",function(){korb.splice(i,1);korbZeigen(korb.length?"w"+Math.min(i,korb.length-1):"zu");});
+    weg.addEventListener("click",function(){korb.splice(i,1);korbZeigen(korb.length?"w"+Math.min(i,korb.length-1):"zu");if(!korb.length)korbKnopf.hidden=true;});
     t.appendChild(weg);li.appendChild(t);
     var m=document.createElement("div");m.className="k-menge";
     m.innerHTML='<button type="button" aria-label="Eins weniger">−</button><b>'+it.n+'</b><button type="button" aria-label="Eins mehr">+</button>';
     m.children[0].dataset.f="m"+i;m.children[2].dataset.f="p"+i;
-    m.children[0].addEventListener("click",function(){it.n--;if(it.n<1){korb.splice(i,1);korbZeigen(korb.length?"w"+Math.min(i,korb.length-1):"zu");}else korbZeigen("m"+i);});
+    m.children[0].addEventListener("click",function(){it.n--;if(it.n<1){korb.splice(i,1);korbZeigen(korb.length?"w"+Math.min(i,korb.length-1):"zu");if(!korb.length)korbKnopf.hidden=true;}else korbZeigen("m"+i);});
     m.children[2].addEventListener("click",function(){it.n++;korbZeigen("p"+i);});
     li.appendChild(m);korbListe.appendChild(li);
   });
@@ -1529,11 +1536,12 @@ document.getElementById("bauRein").addEventListener("click",function(){
 function zeiten(){
   var sel=document.getElementById("fAbhol"),alt=sel.value;sel.innerHTML="";
   var j=jetztZH(),start=Math.ceil((j.m+20)/15)*15,gefunden=0;
-  for(var d=0;d<3&&gefunden<16;d++){
+  for(var d=0;d<6&&gefunden<16;d++){
+    if(sonder(d))continue; /* 22.12 an Tagen mit «Zeiten auf Anfrage» keine Abholzeit */
     var t=(j.t+d)%7,lab=d===0?"Heute":d===1?"Morgen":TAGE[t];
     ZEIT[t].forEach(function(z){
       var a=min(z[0])+15,e=min(z[1])-15;
-      for(var m=Math.max(a,d===0?start:a);m<=e&&gefunden<16;m+=15){
+      for(var m=Math.max(a,d===0?start:a);m<=e;m+=15){
         var o=document.createElement("option");var hh=("0"+Math.floor(m/60)).slice(-2)+":"+("0"+m%60).slice(-2);
         o.value=lab+" "+hh;o.textContent=lab+", "+hh+" Uhr";sel.appendChild(o);gefunden++;
       }
@@ -1658,7 +1666,7 @@ korbZeigen();
     var st=document.querySelector("#status span");
     txt.textContent="Lichtensteig, jetzt "+("0"+Math.floor(h)).slice(-2)+":"+("0"+j.m%60).slice(-2)+" · "+(st?st.textContent:"");
   }
-  var VOR={morgen:["morgen",false,"Morgens: noch zu. Unter der Woche ab 11:30 offen, am Wochenende ab 12:00"],tag:["tag",true,"Mittags: offen von 11:30 bis 14:00, am Wochenende durchgehend"],abend:["abend",true,"Abends: offen ab 17:30"],nacht:["nacht",false,"Nachts: geschlossen"]};
+  var VOR={morgen:["morgen",false,"Morgens: noch zu. Unter der Woche ab 11:30 offen, am Wochenende ab 12:00"],tag:["tag",true,"Mittags: offen von 11:30 bis 14:00, am Wochenende durchgehend"],abend:["abend",true,"Abends: offen ab 17:30, am Wochenende durchgehend"],nacht:["nacht",false,"Nachts: freitags und samstags bis 23:30 offen, sonst früher zu"]};
   var modus="jetzt";
   function zeigeModus(m){if(m==="jetzt")jetzt();else{var v=VOR[m],a=sonder(0);tal.dataset.zeit=v[0];tal.classList.toggle("offen",v[1]&&!a);txt.textContent=a?v[2].split(":")[0]+": Zeiten auf Anfrage":v[2];}}
   var mausTal=window.matchMedia&&window.matchMedia("(hover: hover)"),vorTimer=null,vorschau=false;
